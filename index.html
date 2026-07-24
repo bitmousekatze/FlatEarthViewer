@@ -144,6 +144,7 @@
     overflow: hidden;
   }
   .mode-toggle button {
+    touch-action: manipulation;
     font-family: 'IBM Plex Mono', monospace;
     font-size: 12px;
     letter-spacing: .12em;
@@ -347,10 +348,11 @@
   }
 
   @media (max-width: 860px) {
-    body { overflow: auto; }
-    main { flex-direction: column; }
-    #map-wrap { height: 62vh; flex: none; }
-    aside { width: 100%; border-left: none; border-top: 1px solid rgba(201,151,63,.35); }
+    html, body { height: auto; }
+    body { overflow-y: auto; }
+    main { flex-direction: column; flex: none; min-height: 0; }
+    #map-wrap { height: 56vh; flex: none; }
+    aside { width: 100%; border-left: none; border-top: 1px solid rgba(201,151,63,.35); overflow: visible; }
     #hint { display: none; }
   }
 </style>
@@ -626,13 +628,31 @@
   svg.call(zoom);
 
   // ————— interaction —————
-  svg.on('click', (ev) => {
-    if (ev.defaultPrevented) return;   // was a drag
+  // d3.zoom swallows touch taps (no synthetic click on mobile), so detect
+  // taps ourselves: pointerdown + pointerup with little movement = a tap.
+  let tapStart = null;
+  svg.on('pointerdown', (ev) => {
+    tapStart = ev.isPrimary
+      ? { x: ev.clientX, y: ev.clientY, t: performance.now() }
+      : null;   // second finger = pinch, not a tap
+  });
+  svg.on('pointerup', (ev) => {
+    if (!tapStart || !ev.isPrimary) return;
+    const moved = Math.hypot(ev.clientX - tapStart.x, ev.clientY - tapStart.y);
+    const held = performance.now() - tapStart.t;
+    tapStart = null;
+    if (moved > 12 || held > 600) return;   // was a drag or a long-press
+    handleTap(ev);
+  });
+  svg.on('pointercancel', () => { tapStart = null; });
+
+  function handleTap(ev) {
     const [x, y] = d3.pointer(ev, g.node());   // accounts for zoom transform
 
     const distFromCenter = Math.hypot(x - W/2, y - H/2);
     if (distFromCenter > R + 6) {
       showBeyondWall();
+      revealPanel();
       return;
     }
     const ll = projection.invert([x, y]);
@@ -648,7 +668,17 @@
       showFlight();
     }
     redrawOverlays();
-  });
+    revealPanel();
+  }
+
+  // on phones the results live below the map — bring them into view
+  function revealPanel() {
+    if (window.innerWidth > 860) return;
+    const card = mode === 'explore'
+      ? document.getElementById('explore-card')
+      : document.getElementById('flight-card');
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
 
   // ————— overlays (pins + routes) —————
   function redrawOverlays() {
