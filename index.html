@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TERRA PLANA — The Official* Flat Earth Viewer</title>
+<meta name="description" content="An interactive azimuthal-equidistant flat earth explorer. Click the disc. Plan a flight. Question everything, except this website.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Spectral:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --void: #070a13;
+    --void-2: #0d1220;
+    --parchment: #e9dcbe;
+    --parchment-dim: #c9b98f;
+    --ink: #2b2418;
+    --brass: #c9973f;
+    --brass-bright: #e8b95c;
+    --ocean: #24404d;
+    --land: #d8c79b;
+    --truth-red: #c0392b;
+    --route-flat: #e8b95c;
+    --route-globe: #7fb6c9;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    background: var(--void);
+    color: var(--parchment);
+    font-family: 'Spectral', Georgia, serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* starfield: space (allegedly) */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 12% 22%, rgba(233,220,190,.7) 50%, transparent 51%),
+      radial-gradient(1px 1px at 78% 14%, rgba(233,220,190,.5) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 55% 68%, rgba(233,220,190,.4) 50%, transparent 51%),
+      radial-gradient(1px 1px at 30% 84%, rgba(233,220,190,.6) 50%, transparent 51%),
+      radial-gradient(1px 1px at 88% 55%, rgba(233,220,190,.5) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 42% 8%, rgba(233,220,190,.35) 50%, transparent 51%),
+      radial-gradient(1px 1px at 65% 38%, rgba(233,220,190,.45) 50%, transparent 51%),
+      radial-gradient(1px 1px at 8% 60%, rgba(233,220,190,.4) 50%, transparent 51%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    padding: 18px 20px 10px;
+    border-bottom: 1px solid rgba(201,151,63,.35);
+    background: linear-gradient(var(--void-2), transparent);
+  }
+
+  .eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: .28em;
+    text-transform: uppercase;
+    color: var(--brass);
+  }
+
+  h1 {
+    font-family: 'Rye', serif;
+    font-weight: 400;
+    font-size: clamp(26px, 4vw, 44px);
+    letter-spacing: .04em;
+    color: var(--brass-bright);
+    text-shadow: 0 2px 0 rgba(0,0,0,.6);
+    margin: 2px 0;
+  }
+
+  .tagline {
+    font-style: italic;
+    font-size: 14px;
+    color: var(--parchment-dim);
+  }
+  .tagline sup { font-style: normal; color: var(--brass); }
+
+  main {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  #map-wrap {
+    flex: 1;
+    position: relative;
+    min-width: 0;
+    cursor: crosshair;
+  }
+
+  #map { width: 100%; height: 100%; display: block; }
+
+  #hint {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: .1em;
+    color: var(--parchment-dim);
+    background: rgba(7,10,19,.75);
+    border: 1px solid rgba(201,151,63,.3);
+    padding: 6px 14px;
+    border-radius: 999px;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  /* ————— sidebar ————— */
+  aside {
+    width: 372px;
+    flex-shrink: 0;
+    border-left: 1px solid rgba(201,151,63,.35);
+    background: linear-gradient(160deg, var(--void-2), var(--void));
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .mode-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 1px solid var(--brass);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .mode-toggle button {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    padding: 11px 6px;
+    background: transparent;
+    color: var(--parchment-dim);
+    border: none;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .mode-toggle button:hover { color: var(--parchment); }
+  .mode-toggle button.active {
+    background: var(--brass);
+    color: var(--void);
+    font-weight: 600;
+  }
+  .mode-toggle button:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--brass-bright);
+    outline-offset: 2px;
+  }
+
+  .card {
+    border: 1px solid rgba(201,151,63,.4);
+    border-radius: 6px;
+    background: rgba(233,220,190,.04);
+    padding: 16px;
+  }
+
+  .card h2 {
+    font-family: 'Rye', serif;
+    font-weight: 400;
+    font-size: 15px;
+    letter-spacing: .06em;
+    color: var(--brass-bright);
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed rgba(201,151,63,.35);
+  }
+
+  .empty {
+    font-style: italic;
+    font-size: 13.5px;
+    color: var(--parchment-dim);
+    line-height: 1.55;
+  }
+
+  .datum { margin-bottom: 10px; }
+  .datum:last-child { margin-bottom: 0; }
+  .datum .label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--brass);
+    margin-bottom: 2px;
+  }
+  .datum .value {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .datum .value .mono { font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; }
+  .datum .note {
+    font-size: 12.5px;
+    font-style: italic;
+    color: var(--parchment-dim);
+    margin-top: 2px;
+    line-height: 1.45;
+  }
+
+  /* flight comparison */
+  .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .vs-cell {
+    border-radius: 5px;
+    padding: 10px;
+    border: 1px solid transparent;
+  }
+  .vs-cell.flat {
+    background: rgba(232,185,92,.09);
+    border-color: rgba(232,185,92,.45);
+  }
+  .vs-cell.globe {
+    background: rgba(127,182,201,.07);
+    border-color: rgba(127,182,201,.35);
+  }
+  .vs-cell .vs-head {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9.5px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .vs-cell.flat .vs-head { color: var(--brass-bright); }
+  .vs-cell.globe .vs-head { color: var(--route-globe); }
+  .vs-cell .big {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 19px;
+    font-weight: 600;
+  }
+  .vs-cell .sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    color: var(--parchment-dim);
+    margin-top: 2px;
+  }
+  .vs-cell.globe .big, .vs-cell.globe .sub { text-decoration: none; }
+  .vs-cell.globe .allegedly {
+    font-size: 10px;
+    font-style: italic;
+    font-family: 'Spectral', serif;
+    color: var(--route-globe);
+    opacity: .8;
+  }
+
+  .verdict {
+    border-top: 1px dashed rgba(201,151,63,.35);
+    padding-top: 10px;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  .verdict strong { color: var(--brass-bright); }
+  .discrepancy {
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--truth-red);
+    background: rgba(192,57,43,.12);
+    border: 1px solid rgba(192,57,43,.4);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 12.5px;
+  }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; }
+  .btn {
+    flex: 1;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    padding: 9px 8px;
+    background: transparent;
+    color: var(--parchment-dim);
+    border: 1px solid rgba(201,151,63,.4);
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .btn:hover { color: var(--void); background: var(--brass); border-color: var(--brass); }
+
+  footer {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    font-size: 11.5px;
+    font-style: italic;
+    color: var(--parchment-dim);
+    padding: 8px 16px;
+    border-top: 1px solid rgba(201,151,63,.25);
+    background: var(--void-2);
+  }
+  footer .fine { opacity: .75; }
+
+  /* map svg bits */
+  .graticule { fill: none; stroke: rgba(233,220,190,.14); stroke-width: .5; }
+  .land { fill: var(--land); stroke: var(--ink); stroke-width: .4; }
+  .disc-edge { fill: none; stroke: var(--brass); stroke-width: 2.5; }
+  .ice-wall { fill: none; stroke: rgba(233,240,245,.85); stroke-width: 9; opacity: .85; }
+  .map-label {
+    font-family: 'IBM Plex Mono', monospace;
+    fill: var(--parchment-dim);
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    text-anchor: middle;
+    pointer-events: none;
+  }
+  .route-flat-line { stroke: var(--route-flat); stroke-width: 2.5; fill: none;
+    filter: drop-shadow(0 0 3px rgba(232,185,92,.6)); }
+  .route-globe-line { stroke: var(--route-globe); stroke-width: 1.8; stroke-dasharray: 6 5; fill: none; opacity: .9; }
+  .pin-marker { filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+
+  #sun-glow { mix-blend-mode: screen; pointer-events: none; }
+  @keyframes orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  #sun-orbit {
+    animation: orbit 90s linear infinite;
+    transform-origin: 0 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #sun-orbit { animation: none; }
+  }
+
+  #loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: .2em;
+    color: var(--brass);
+  }
+
+  @media (max-width: 860px) {
+    body { overflow: auto; }
+    main { flex-direction: column; }
+    #map-wrap { height: 62vh; flex: none; }
+    aside { width: 100%; border-left: none; border-top: 1px solid rgba(201,151,63,.35); }
+    #hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Est. 1892 &nbsp;·&nbsp; New Standard Map of the World &nbsp;·&nbsp; Peer-reviewed by a guy named Dave</div>
+  <h1>TERRA&nbsp;PLANA</h1>
+  <div class="tagline">The Earth: now in 2D, as Nature intended.<sup>*</sup></div>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <div id="loading">SURVEYING THE PLANE&hellip;</div>
+    <svg id="map" role="img" aria-label="Interactive azimuthal equidistant flat earth map"></svg>
+    <div id="hint">CLICK THE DISC · SCROLL TO ZOOM · DRAG TO PAN</div>
+  </div>
+
+  <aside>
+    <div class="mode-toggle" role="tablist" aria-label="Map mode">
+      <button id="mode-explore" class="active" role="tab" aria-selected="true">🔍 Explore</button>
+      <button id="mode-flight" role="tab" aria-selected="false">✈ Flight Plan</button>
+    </div>
+
+    <div class="card" id="explore-card">
+      <h2>Field Report</h2>
+      <div id="explore-body" class="empty">
+        Click anywhere on the disc to survey it. Our cartographers<sup>†</sup> will identify the location using cutting-edge 1892 technology.
+        <br><br><span style="font-size:11.5px">†&nbsp;One cartographer. It's Dave.</span>
+      </div>
+    </div>
+
+    <div class="card" id="flight-card" hidden>
+      <h2>Flight Planner</h2>
+      <div id="flight-body" class="empty">
+        Drop two pins to plan a journey across the plane. We'll show you the <strong style="color:var(--brass-bright)">flat truth</strong> — and, for legal reasons, what the airlines <em>claim</em>.
+      </div>
+      <div class="btn-row" id="flight-btns" hidden>
+        <button class="btn" id="btn-clear">Clear pins</button>
+        <button class="btn" id="btn-swap">Swap A ⇄ B</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Trusted Fact™</h2>
+      <div class="empty" id="fact" style="font-style:italic"></div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <span class="fine">* The Earth is not flat. It is extremely round. This site is satire — the map projection is real (azimuthal equidistant), which is exactly why the flight times get so silly. &nbsp;·&nbsp; Map data © Natural Earth, not the Ice Wall Guards</span>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<script>
+(() => {
+  'use strict';
+
+  // ————— constants of the plane —————
+  const EARTH_R = 6371;                    // km (globe propaganda value)
+  const HALF_CIRC = Math.PI * EARTH_R;     // pole-to-rim distance ≈ 20015 km
+  const CRUISE = 900;                      // km/h, a very trusting airliner
+  const TAXI = 0.6;                        // hours of taxiing / existential dread
+
+  const CITIES = [
+    ['North Pole (Center of the Universe)', 90, 0],
+    ['London', 51.51, -0.13], ['Paris', 48.86, 2.35], ['Berlin', 52.52, 13.4],
+    ['Madrid', 40.42, -3.7], ['Rome', 41.9, 12.5], ['Athens', 37.98, 23.73],
+    ['Moscow', 55.76, 37.62], ['Istanbul', 41.01, 28.98], ['Reykjavík', 64.15, -21.94],
+    ['Oslo', 59.91, 10.75], ['Stockholm', 59.33, 18.07], ['Helsinki', 60.17, 24.94],
+    ['Warsaw', 52.23, 21.01], ['Vienna', 48.21, 16.37], ['Amsterdam', 52.37, 4.9],
+    ['Lisbon', 38.72, -9.14], ['Dublin', 53.35, -6.26], ['Kyiv', 50.45, 30.52],
+    ['New York', 40.71, -74.01], ['Los Angeles', 34.05, -118.24], ['Chicago', 41.88, -87.63],
+    ['Houston', 29.76, -95.37], ['Miami', 25.76, -80.19], ['Seattle', 47.61, -122.33],
+    ['Denver', 39.74, -104.99], ['Toronto', 43.65, -79.38], ['Vancouver', 49.28, -123.12],
+    ['Mexico City', 19.43, -99.13], ['Havana', 23.11, -82.37], ['Anchorage', 61.22, -149.9],
+    ['Bogotá', 4.71, -74.07], ['Lima', -12.05, -77.04], ['Quito', -0.18, -78.47],
+    ['São Paulo', -23.55, -46.63], ['Rio de Janeiro', -22.91, -43.17],
+    ['Buenos Aires', -34.6, -58.38], ['Santiago', -33.45, -70.67],
+    ['Cairo', 30.04, 31.24], ['Lagos', 6.52, 3.38], ['Nairobi', -1.29, 36.82],
+    ['Johannesburg', -26.2, 28.05], ['Cape Town', -33.92, 18.42],
+    ['Casablanca', 33.57, -7.59], ['Addis Ababa', 9.01, 38.75], ['Accra', 5.6, -0.19],
+    ['Dubai', 25.2, 55.27], ['Riyadh', 24.71, 46.68], ['Tehran', 35.69, 51.39],
+    ['Tel Aviv', 32.09, 34.78], ['Mumbai', 19.08, 72.88], ['Delhi', 28.7, 77.1],
+    ['Bangalore', 12.97, 77.59], ['Karachi', 24.86, 67.01], ['Dhaka', 23.81, 90.41],
+    ['Bangkok', 13.76, 100.5], ['Singapore', 1.35, 103.82], ['Jakarta', -6.21, 106.85],
+    ['Manila', 14.6, 120.98], ['Ho Chi Minh City', 10.82, 106.63],
+    ['Hong Kong', 22.32, 114.17], ['Shanghai', 31.23, 121.47], ['Beijing', 39.9, 116.41],
+    ['Seoul', 37.57, 126.98], ['Tokyo', 35.68, 139.65], ['Osaka', 34.69, 135.5],
+    ['Taipei', 25.03, 121.57], ['Ulaanbaatar', 47.89, 106.91],
+    ['Sydney', -33.87, 151.21], ['Melbourne', -37.81, 144.96], ['Perth', -31.95, 115.86],
+    ['Auckland', -36.85, 174.76], ['Wellington', -41.29, 174.78],
+    ['Honolulu', 21.31, -157.86], ['Fiji (Suva)', -18.14, 178.44],
+    ['McMurdo Station (Ice Wall Barracks)', -77.85, 166.67],
+  ];
+
+  const FACTS = [
+    'Australia is real. We checked. Twice. The second check was inconclusive.',
+    'Ships disappear bottom-first over the horizon because the ocean is shy.',
+    'The Ice Wall is 150 feet tall and guarded 24/7, which is why your Antarctica cruise had all those "penguins."',
+    'Gravity is just the disc accelerating upward at 9.8 m/s². Do not ask what it is accelerating through.',
+    'The Moon landing was filmed on a soundstage, which was itself on the Moon, which is a disc.',
+    'Lunar eclipses are caused by the Shadow Object, which we have never seen, which proves it works.',
+    'GPS stands for "Guessing Positioning System."',
+    'Every photo of a round Earth uses a fisheye lens. Every photo of a flat Earth uses a truth lens.',
+    'The sun is a 32-mile spotlight circling overhead. Sunscreen companies know.',
+    'Time zones are actors.',
+    'If the Earth were spinning at 1,600 km/h, birds would simply be flung into space. Checkmate, birds.',
+    'Magellan sailed around the world in a very large circle, like a Roomba.',
+    'The horizon always rises to eye level, especially if you keep raising your eyes.',
+    'Water always finds its level. Except in waves, tides, waterfalls, and whirlpools, which are paid actors (see: time zones).',
+  ];
+
+  const AIRLINE_QUIPS = [
+    r => `A discrepancy of <span class="discrepancy">${r}</span>. Suspiciously accurate — even globe propaganda is right twice a day.`,
+    r => `A discrepancy of <span class="discrepancy">${r}</span>. Your pilot is only <em>lightly</em> complicit.`,
+    r => `A discrepancy of <span class="discrepancy">${r}</span>. The airlines fly the "short" route anyway and arrive on time. Curious. Very curious.`,
+    r => `A discrepancy of <span class="discrepancy">${r}</span>. On the true flat route, your flight includes a scenic multi-hour detour past the Ice Wall that every passenger somehow sleeps through. Wake up.`,
+  ];
+
+  // ————— svg + projection setup —————
+  const svg = d3.select('#map');
+  const wrap = document.getElementById('map-wrap');
+  let W = wrap.clientWidth, H = wrap.clientHeight;
+
+  const g = svg.append('g');                 // zoomable world
+  const gMap = g.append('g');
+  const gRoutes = g.append('g');
+  const gPins = g.append('g');
+
+  const projection = d3.geoAzimuthalEquidistant().rotate([0, -90]);
+  const geoPath = d3.geoPath(projection);
+  let R = 0;            // disc radius px
+  let KM_PER_PX = 1;    // conversion for FLAT TRUTH distances
+
+  function layout() {
+    W = wrap.clientWidth; H = wrap.clientHeight;
+    svg.attr('viewBox', `0 0 ${W} ${H}`);
+    R = Math.min(W, H) / 2 - 30;
+    projection.scale(R / Math.PI).translate([W / 2, H / 2]).clipAngle(180 - 1e-3);
+    KM_PER_PX = HALF_CIRC / R;
+  }
+  layout();
+
+  // ————— state —————
+  let mode = 'explore';
+  let pins = [];         // [{lon, lat}, ...] max 2
+  let factTimer = null;
+
+  // ————— math —————
+  const rad = d => d * Math.PI / 180;
+
+  function haversine(a, b) {
+    const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+    const h = Math.sin(dLat/2)**2 +
+      Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon/2)**2;
+    return 2 * EARTH_R * Math.asin(Math.sqrt(h));
+  }
+
+  function flatDistance(a, b) {
+    const [x1, y1] = projection([a.lon, a.lat]);
+    const [x2, y2] = projection([b.lon, b.lat]);
+    return Math.hypot(x2 - x1, y2 - y1) * KM_PER_PX;
+  }
+
+  function nearestCity(p) {
+    let best = null, bestD = Infinity;
+    for (const [name, lat, lon] of CITIES) {
+      const d = haversine(p, {lat, lon});
+      if (d < bestD) { bestD = d; best = name; }
+    }
+    return { name: best, km: bestD };
+  }
+
+  function fmtCoord(p) {
+    const ns = p.lat >= 0 ? 'N' : 'S', ew = p.lon >= 0 ? 'E' : 'W';
+    return `${Math.abs(p.lat).toFixed(2)}° ${ns}, ${Math.abs(p.lon).toFixed(2)}° ${ew}`;
+  }
+
+  function fmtHours(h) {
+    const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+    return `${hh}h ${String(mm).padStart(2, '0')}m`;
+  }
+
+  const fmtKm = km => `${Math.round(km).toLocaleString('en-US')} km`;
+
+  // ————— render map —————
+  let landCache = null;
+  fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json')
+    .then(r => r.json())
+    .then(world => {
+      document.getElementById('loading').remove();
+      landCache = topojson.feature(world, world.objects.land);
+      drawWorld(landCache);
+    })
+    .catch(() => {
+      document.getElementById('loading').textContent =
+        'THE MAP HAS BEEN SUPPRESSED (check your internet — or was it checked for you?)';
+    });
+
+  function drawWorld(land) {
+    gMap.selectAll('*').remove();
+    const [cx, cy] = [W / 2, H / 2];
+
+    // defs
+    const defs = svg.select('defs').empty() ? svg.append('defs') : svg.select('defs');
+    defs.selectAll('*').remove();
+    const oceanGrad = defs.append('radialGradient').attr('id', 'ocean-grad');
+    oceanGrad.append('stop').attr('offset', '0%').attr('stop-color', '#2c4f5e');
+    oceanGrad.append('stop').attr('offset', '78%').attr('stop-color', '#24404d');
+    oceanGrad.append('stop').attr('offset', '100%').attr('stop-color', '#1a2f3a');
+    const sunGrad = defs.append('radialGradient').attr('id', 'sun-grad');
+    sunGrad.append('stop').attr('offset', '0%').attr('stop-color', 'rgba(255,236,170,.5)');
+    sunGrad.append('stop').attr('offset', '45%').attr('stop-color', 'rgba(255,214,110,.18)');
+    sunGrad.append('stop').attr('offset', '100%').attr('stop-color', 'rgba(255,214,110,0)');
+
+    // ocean disc
+    gMap.append('circle')
+      .attr('cx', cx).attr('cy', cy).attr('r', R)
+      .attr('fill', 'url(#ocean-grad)');
+
+    // graticule
+    gMap.append('path')
+      .datum(d3.geoGraticule10())
+      .attr('class', 'graticule')
+      .attr('d', geoPath);
+
+    // land
+    gMap.append('path')
+      .datum(land)
+      .attr('class', 'land')
+      .attr('d', geoPath);
+
+    // the ICE WALL (Antarctica is conveniently already smeared around the rim)
+    gMap.append('circle')
+      .attr('class', 'ice-wall')
+      .attr('cx', cx).attr('cy', cy).attr('r', R - 4);
+    gMap.append('circle')
+      .attr('class', 'disc-edge')
+      .attr('cx', cx).attr('cy', cy).attr('r', R + 6);
+
+    // orbiting local sun (32-mile spotlight, patent pending)
+    const sunWrap = gMap.append('g')
+      .attr('id', 'sun-glow')
+      .attr('transform', `translate(${cx},${cy})`);
+    const sunOrbitR = R * (66.6 / 180);   // circles over the tropics, obviously
+    sunWrap.append('g')
+      .attr('id', 'sun-orbit')
+      .append('circle')
+      .attr('cx', sunOrbitR).attr('cy', 0)
+      .attr('r', R * 0.32)
+      .attr('fill', 'url(#sun-grad)');
+
+    // labels on the void
+    const labels = gMap.append('g');
+    labels.append('text').attr('class', 'map-label')
+      .attr('x', cx).attr('y', cy - R - 14).attr('font-size', 11)
+      .text('SPACE (ALLEGEDLY)');
+    labels.append('text').attr('class', 'map-label')
+      .attr('x', cx).attr('y', cy + R + 24).attr('font-size', 10)
+      .text('THE ICE WALL · NO PHOTOS · GUARDS ON DUTY');
+
+    redrawOverlays();
+  }
+
+  // ————— zoom / pan —————
+  const zoom = d3.zoom()
+    .scaleExtent([0.8, 12])
+    .on('zoom', (ev) => g.attr('transform', ev.transform));
+  svg.call(zoom);
+
+  // ————— interaction —————
+  svg.on('click', (ev) => {
+    if (ev.defaultPrevented) return;   // was a drag
+    const [x, y] = d3.pointer(ev, g.node());   // accounts for zoom transform
+
+    const distFromCenter = Math.hypot(x - W/2, y - H/2);
+    if (distFromCenter > R + 6) {
+      showBeyondWall();
+      return;
+    }
+    const ll = projection.invert([x, y]);
+    if (!ll || isNaN(ll[0])) return;
+    const p = { lon: ll[0], lat: ll[1] };
+
+    if (mode === 'explore') {
+      pins = [p];
+      showExplore(p);
+    } else {
+      if (pins.length >= 2) pins = [];
+      pins.push(p);
+      showFlight();
+    }
+    redrawOverlays();
+  });
+
+  // ————— overlays (pins + routes) —————
+  function redrawOverlays() {
+    gRoutes.selectAll('*').remove();
+    gPins.selectAll('*').remove();
+
+    if (mode === 'flight' && pins.length === 2) {
+      const [a, b] = pins;
+      const [x1, y1] = projection([a.lon, a.lat]);
+      const [x2, y2] = projection([b.lon, b.lat]);
+
+      // globe propaganda route: an actual great circle, drawn dashed
+      gRoutes.append('path')
+        .datum({ type: 'LineString', coordinates: [[a.lon, a.lat], [b.lon, b.lat]] })
+        .attr('class', 'route-globe-line')
+        .attr('d', geoPath);
+
+      // the FLAT TRUTH: a ruler on the map, as God and Dave intended
+      gRoutes.append('line')
+        .attr('class', 'route-flat-line')
+        .attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2);
+    }
+
+    pins.forEach((p, i) => {
+      const [x, y] = projection([p.lon, p.lat]);
+      const grp = gPins.append('g').attr('class', 'pin-marker')
+        .attr('transform', `translate(${x},${y})`);
+      grp.append('circle').attr('r', 6.5)
+        .attr('fill', mode === 'flight' ? '#e8b95c' : '#c0392b')
+        .attr('stroke', '#070a13').attr('stroke-width', 1.5);
+      if (mode === 'flight') {
+        grp.append('text')
+          .attr('y', 3.6).attr('text-anchor', 'middle')
+          .attr('font-family', 'IBM Plex Mono, monospace')
+          .attr('font-size', 9).attr('font-weight', 700)
+          .attr('fill', '#070a13')
+          .text(i === 0 ? 'A' : 'B');
+      }
+    });
+  }
+
+  // ————— panels —————
+  function showExplore(p) {
+    const near = nearestCity(p);
+    const fromPole = haversine(p, {lat: 90, lon: 0});
+    const toWall = Math.max(0, HALF_CIRC - fromPole);
+    const wallNote = toWall < 1500
+      ? 'You are dangerously close to the Wall. If a guard offers you hot cocoa, decline.'
+      : toWall < 6000
+        ? 'A comfortable distance from the Wall. The guards cannot smell fear from here. Probably.'
+        : 'Deep in the interior of the disc. Nothing suspicious here except everything.';
+
+    document.getElementById('explore-body').classList.remove('empty');
+    document.getElementById('explore-body').innerHTML = `
+      <div class="datum">
+        <div class="label">Coordinates (2 of them, because 2D)</div>
+        <div class="value mono">${fmtCoord(p)}</div>
+      </div>
+      <div class="datum">
+        <div class="label">Nearest known settlement</div>
+        <div class="value">${near.name}</div>
+        <div class="note">${fmtKm(near.km)} away — as the crow flies, and crows fly flat.</div>
+      </div>
+      <div class="datum">
+        <div class="label">Distance from the Center of the Universe</div>
+        <div class="value mono">${fmtKm(fromPole)}</div>
+        <div class="note">Measured from the North Pole, where the compass factory is.</div>
+      </div>
+      <div class="datum">
+        <div class="label">Distance to the Ice Wall</div>
+        <div class="value mono">${fmtKm(toWall)}</div>
+        <div class="note">${wallNote}</div>
+      </div>`;
+  }
+
+  function showBeyondWall() {
+    if (mode !== 'explore') return;
+    pins = [];
+    redrawOverlays();
+    document.getElementById('explore-body').classList.remove('empty');
+    document.getElementById('explore-body').innerHTML = `
+      <div class="datum">
+        <div class="label">Location</div>
+        <div class="value">Beyond the Ice Wall</div>
+        <div class="note">There is nothing out here except NASA's rendering farm and the edge of the budget. Please return to the disc. The guards have been notified either way.</div>
+      </div>`;
+  }
+
+  function showFlight() {
+    const body = document.getElementById('flight-body');
+    const btns = document.getElementById('flight-btns');
+
+    if (pins.length === 0) {
+      body.classList.add('empty');
+      body.innerHTML = 'Drop two pins to plan a journey across the plane.';
+      btns.hidden = true;
+      return;
+    }
+
+    if (pins.length === 1) {
+      const near = nearestCity(pins[0]);
+      body.classList.remove('empty');
+      body.innerHTML = `
+        <div class="datum">
+          <div class="label">Departure (Pin A)</div>
+          <div class="value">Near ${near.name}</div>
+          <div class="note">Now click your destination. Anywhere on the disc. Yes, even "Australia."</div>
+        </div>`;
+      btns.hidden = true;
+      return;
+    }
+
+    const [a, b] = pins;
+    const nearA = nearestCity(a), nearB = nearestCity(b);
+    const globeKm = haversine(a, b);
+    const flatKm = flatDistance(a, b);
+    const globeH = TAXI + globeKm / CRUISE;
+    const flatH = TAXI + flatKm / CRUISE;
+    const ratio = flatKm / Math.max(globeKm, 1);
+    const quip =
+      ratio < 1.15 ? AIRLINE_QUIPS[0] :
+      ratio < 1.7  ? AIRLINE_QUIPS[1] :
+      ratio < 3    ? AIRLINE_QUIPS[2] : AIRLINE_QUIPS[3];
+    const ratioStr = ratio < 1.05 ? '~1.0×' : `${ratio.toFixed(1)}×`;
+    const extraH = flatH - globeH;
+
+    body.classList.remove('empty');
+    body.innerHTML = `
+      <div class="datum" style="margin-bottom:12px">
+        <div class="label">Route</div>
+        <div class="value">Near ${nearA.name} → near ${nearB.name}</div>
+      </div>
+      <div class="vs-grid">
+        <div class="vs-cell flat">
+          <div class="vs-head">✦ Flat Truth</div>
+          <div class="big">${fmtHours(flatH)}</div>
+          <div class="sub">${fmtKm(flatKm)}</div>
+        </div>
+        <div class="vs-cell globe">
+          <div class="vs-head">Globe "Theory"</div>
+          <div class="big">${fmtHours(globeH)}</div>
+          <div class="sub">${fmtKm(globeKm)} <span class="allegedly">(allegedly)</span></div>
+        </div>
+      </div>
+      <div class="verdict">
+        ${quip(ratioStr)}
+        ${extraH > 0.5 ? `<br><br>The truth costs <strong>${fmtHours(extraH)}</strong> more than the lie. Budget accordingly — and bring snacks past the Wall.` : ''}
+      </div>`;
+    btns.hidden = false;
+  }
+
+  // ————— mode toggle + buttons —————
+  const btnExplore = document.getElementById('mode-explore');
+  const btnFlight = document.getElementById('mode-flight');
+  const cardExplore = document.getElementById('explore-card');
+  const cardFlight = document.getElementById('flight-card');
+
+  function setMode(m) {
+    mode = m;
+    pins = [];
+    btnExplore.classList.toggle('active', m === 'explore');
+    btnFlight.classList.toggle('active', m === 'flight');
+    btnExplore.setAttribute('aria-selected', m === 'explore');
+    btnFlight.setAttribute('aria-selected', m === 'flight');
+    cardExplore.hidden = m !== 'explore';
+    cardFlight.hidden = m !== 'flight';
+    if (m === 'flight') showFlight();
+    redrawOverlays();
+  }
+  btnExplore.addEventListener('click', () => setMode('explore'));
+  btnFlight.addEventListener('click', () => setMode('flight'));
+
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    pins = [];
+    showFlight();
+    redrawOverlays();
+  });
+  document.getElementById('btn-swap').addEventListener('click', () => {
+    if (pins.length === 2) {
+      pins.reverse();
+      showFlight();
+      redrawOverlays();
+    }
+  });
+
+  // ————— rotating Trusted Facts™ —————
+  const factEl = document.getElementById('fact');
+  let factIdx = Math.floor(FACTS.length / 2);
+  function nextFact() {
+    factEl.textContent = '“' + FACTS[factIdx % FACTS.length] + '”';
+    factIdx++;
+  }
+  nextFact();
+  factTimer = setInterval(nextFact, 9000);
+
+  // ————— resize —————
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      layout();
+      if (landCache) drawWorld(landCache);
+      if (mode === 'explore' && pins[0]) showExplore(pins[0]);
+      if (mode === 'flight') showFlight();
+    }, 150);
+  });
+})();
+</script>
+</body>
+</html>
